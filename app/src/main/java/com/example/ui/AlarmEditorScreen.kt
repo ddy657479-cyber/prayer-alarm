@@ -1,7 +1,9 @@
 package com.example.ui
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -58,6 +60,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -82,10 +86,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.data.ARABIC_DAYS_ORDERED
 import com.example.data.DEFAULT_PRAYER_PRESETS
 import com.example.data.RepeatMode
@@ -99,9 +105,11 @@ fun AlarmEditorScreen(
     draft: AlarmEditorDraft,
     isPreviewPlaying: Boolean,
     isSavingAudio: Boolean,
+    snackbarHostState: SnackbarHostState,
     onUpdateDraft: ((AlarmEditorDraft) -> AlarmEditorDraft) -> Unit,
     onAudioFilePicked: (Uri) -> Unit,
     onSystemRingtonePicked: (Uri?) -> Unit,
+    onShowMessage: (String) -> Unit,
     onTogglePreview: (String?) -> Unit,
     onStopPreview: () -> Unit,
     onTestRing: () -> Unit,
@@ -133,11 +141,40 @@ fun AlarmEditorScreen(
         }
     }
 
+    val context = LocalContext.current
+    val requiredAudioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+
     val audioPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
             onAudioFilePicked(uri)
+        }
+    }
+
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            audioPickerLauncher.launch(arrayOf("audio/*"))
+        } else {
+            onShowMessage("يرجى منح إذن قراءة الصوت لاختيار ملف من الجهاز")
+        }
+    }
+
+    fun launchAudioPickerWithPermission() {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            requiredAudioPermission
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            audioPickerLauncher.launch(arrayOf("audio/*"))
+        } else {
+            audioPermissionLauncher.launch(requiredAudioPermission)
         }
     }
 
@@ -159,6 +196,7 @@ fun AlarmEditorScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -621,7 +659,7 @@ fun AlarmEditorScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
-                                onClick = { audioPickerLauncher.launch("audio/*") },
+                                onClick = { launchAudioPickerWithPermission() },
                                 enabled = !isSavingAudio,
                                 modifier = Modifier
                                     .weight(1f)

@@ -1,7 +1,9 @@
 package com.example.ui
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -81,6 +83,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.data.ThemeMode
 import com.example.prayer.CalculationMethod
 import com.example.prayer.CityOption
@@ -105,15 +108,44 @@ fun SettingsScreen(
     onSetAdhkarReminder: (Boolean) -> Unit,
     onAdhanAudioPicked: (Uri) -> Unit,
     onAdhanRingtonePicked: (Uri?) -> Unit,
+    onShowMessage: (String) -> Unit,
     onTogglePreview: (String?) -> Unit
 ) {
     val context = LocalContext.current
     var showCityDialog by remember { mutableStateOf(false) }
     var showMethodDialog by remember { mutableStateOf(false) }
 
+    val requiredAudioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+
     val audioLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) onAdhanAudioPicked(uri) }
+
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            audioLauncher.launch(arrayOf("audio/*"))
+        } else {
+            onShowMessage("يرجى منح إذن قراءة الصوت لاختيار ملف من الجهاز")
+        }
+    }
+
+    fun launchAudioPickerWithPermission() {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            requiredAudioPermission
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            audioLauncher.launch(arrayOf("audio/*"))
+        } else {
+            audioPermissionLauncher.launch(requiredAudioPermission)
+        }
+    }
 
     val ringtoneLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -418,7 +450,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = { audioLauncher.launch("audio/*") },
+                        onClick = { launchAudioPickerWithPermission() },
                         enabled = !uiState.isSavingAudio,
                         modifier = Modifier
                             .weight(1f)

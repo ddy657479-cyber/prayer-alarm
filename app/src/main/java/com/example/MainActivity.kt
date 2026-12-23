@@ -155,9 +155,11 @@ class MainActivity : ComponentActivity() {
                             draft = draft,
                             isPreviewPlaying = uiState.isPreviewPlaying,
                             isSavingAudio = uiState.isSavingAudio,
+                            snackbarHostState = snackbarHostState,
                             onUpdateDraft = viewModel::updateDraft,
                             onAudioFilePicked = viewModel::selectCustomAudioFile,
                             onSystemRingtonePicked = viewModel::selectSystemRingtone,
+                            onShowMessage = viewModel::showMessage,
                             onTogglePreview = viewModel::toggleSoundPreview,
                             onStopPreview = viewModel::stopSoundPreview,
                             onTestRing = viewModel::triggerDraftTestRing,
@@ -362,6 +364,7 @@ class MainActivity : ComponentActivity() {
                                             onSetAdhkarReminder = viewModel::setAdhkarReminderEnabled,
                                             onAdhanAudioPicked = viewModel::selectGlobalAdhanAudio,
                                             onAdhanRingtonePicked = viewModel::selectGlobalAdhanRingtone,
+                                            onShowMessage = viewModel::showMessage,
                                             onTogglePreview = viewModel::toggleSoundPreview
                                         )
                                     }

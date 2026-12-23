@@ -267,17 +267,27 @@ class PrayerAlarmViewModel(application: Application) : AndroidViewModel(applicat
         stopSoundPreview()
         _uiState.update { it.copy(isSavingAudio = true) }
         viewModelScope.launch {
-            val picked = AlarmSoundManager.persistPickedAudio(appContext, uri)
-            prefs.saveAdhanSound(picked.uriString, picked.title)
-            _uiState.update {
-                it.copy(
-                    isSavingAudio = false,
-                    adhanSoundUri = picked.uriString,
-                    adhanSoundTitle = picked.title,
-                    statusMessage = "تم ضبط صوت الأذان: ${picked.title}"
-                )
-            }
-            PrayerAutoScheduler.rescheduleAutoPrayers(appContext)
+            AlarmSoundManager.persistPickedAudio(appContext, uri)
+                .onSuccess { picked ->
+                    prefs.saveAdhanSound(picked.uriString, picked.title)
+                    _uiState.update {
+                        it.copy(
+                            isSavingAudio = false,
+                            adhanSoundUri = picked.uriString,
+                            adhanSoundTitle = picked.title,
+                            statusMessage = "تم ضبط صوت الأذان: ${picked.title}"
+                        )
+                    }
+                    PrayerAutoScheduler.rescheduleAutoPrayers(appContext)
+                }
+                .onFailure {
+                    _uiState.update {
+                        it.copy(
+                            isSavingAudio = false,
+                            statusMessage = AlarmSoundManager.READ_ERROR_MESSAGE
+                        )
+                    }
+                }
         }
     }
 
@@ -388,18 +398,28 @@ class PrayerAlarmViewModel(application: Application) : AndroidViewModel(applicat
         stopSoundPreview()
         _uiState.update { it.copy(isSavingAudio = true) }
         viewModelScope.launch {
-            val picked = AlarmSoundManager.persistPickedAudio(appContext, uri)
-            _uiState.update { state ->
-                state.copy(
-                    isSavingAudio = false,
-                    editingDraft = state.editingDraft?.copy(
-                        soundType = SoundType.CUSTOM_FILE,
-                        soundUri = picked.uriString,
-                        soundTitle = picked.title
-                    ),
-                    statusMessage = "تم اختيار الصوت: ${picked.title}"
-                )
-            }
+            AlarmSoundManager.persistPickedAudio(appContext, uri)
+                .onSuccess { picked ->
+                    _uiState.update { state ->
+                        state.copy(
+                            isSavingAudio = false,
+                            editingDraft = state.editingDraft?.copy(
+                                soundType = SoundType.CUSTOM_FILE,
+                                soundUri = picked.uriString,
+                                soundTitle = picked.title
+                            ),
+                            statusMessage = "تم اختيار الصوت: ${picked.title}"
+                        )
+                    }
+                }
+                .onFailure {
+                    _uiState.update { state ->
+                        state.copy(
+                            isSavingAudio = false,
+                            statusMessage = AlarmSoundManager.READ_ERROR_MESSAGE
+                        )
+                    }
+                }
         }
     }
 
@@ -534,6 +554,10 @@ class PrayerAlarmViewModel(application: Application) : AndroidViewModel(applicat
                 vibrate = draft.vibrate
             )
         )
+    }
+
+    fun showMessage(message: String) {
+        _uiState.update { it.copy(statusMessage = message) }
     }
 
     fun clearStatusMessage() {

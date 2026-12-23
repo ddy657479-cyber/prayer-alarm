@@ -195,8 +195,9 @@ class AlarmForegroundService : Service() {
     }
 
     private fun playUri(uri: Uri): Boolean {
+        var player: MediaPlayer? = null
         return runCatching {
-            mediaPlayer = MediaPlayer().apply {
+            player = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -204,13 +205,18 @@ class AlarmForegroundService : Service() {
                         .build()
                 )
                 isLooping = true
-                setDataSource(applicationContext, uri)
+                AlarmSoundManager.setMediaPlayerDataSource(applicationContext, this, uri)
                 setOnErrorListener { _, _, _ -> true }
                 prepare()
                 start()
             }
+            mediaPlayer = player
             true
-        }.getOrDefault(false)
+        }.getOrElse {
+            runCatching { player?.release() }
+            mediaPlayer = null
+            false
+        }
     }
 
     private fun startVibration() {

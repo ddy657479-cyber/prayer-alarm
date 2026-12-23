@@ -1,6 +1,7 @@
 package com.example.alarm
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -10,7 +11,9 @@ import com.example.data.AlarmPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 
 data class PickedAudio(
     val uriString: String,
@@ -18,6 +21,8 @@ data class PickedAudio(
 )
 
 object AlarmSoundManager {
+
+    const val READ_ERROR_MESSAGE = "تعذر قراءة الملف — تأكد من الصلاحيات"
 
     private var previewPlayer: MediaPlayer? = null
 
@@ -43,35 +48,62 @@ object AlarmSoundManager {
     }
 
     /**
-     * Copies the picked audio file (MP3/WAV/etc.) into app-private storage so MediaPlayer
-     * can play it reliably offline during background alarms and after device restarts.
-     * Falls back to returning the original content URI if copying fails.
+     * Copies the picked audio file (MP3/WAV/etc.) into app-private storage via ContentResolver
+     * so MediaPlayer can play it reliably during background alarms and after device restarts.
+     * Returns Result.failure with an Arabic error message if reading fails.
      */
-    suspend fun persistPickedAudio(context: Context, sourceUri: Uri): PickedAudio =
+    suspend fun persistPickedAudio(context: Context, sourceUri: Uri): Result<PickedAudio> =
         withContext(Dispatchers.IO) {
-            val title = queryDisplayName(context, sourceUri)
-            val extension = resolveExtension(context, sourceUri)
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    sourceUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+
             val savedDir = File(context.filesDir, "custom_sounds").apply { mkdirs() }
+            val extension = runCatching { resolveExtension(context, sourceUri) }.getOrDefault("mp3")
             val destFile = File(savedDir, "adhan_${System.currentTimeMillis()}.$extension")
 
-            val copiedUri = runCatching {
-                context.contentResolver.openInputStream(sourceUri)?.use { input ->
+            try {
+                val inputStream = context.contentResolver.openInputStream(sourceUri)
+                    ?: throw IOException(READ_ERROR_MESSAGE)
+
+                val bytesCopied = inputStream.use { input ->
                     FileOutputStream(destFile).use { output ->
                         input.copyTo(output)
                     }
                 }
-                if (destFile.exists() && destFile.length() > 0L) {
-                    Uri.fromFile(destFile).toString()
-                } else {
-                    sourceUri.toString()
-                }
-            }.getOrElse {
-                sourceUri.toString()
-            }
 
-            AlarmPreferences(context).saveLastCustomSound(copiedUri, title)
-            PickedAudio(uriString = copiedUri, title = title)
+                if (bytesCopied <= 0L || !destFile.exists() || destFile.length() <= 0L) {
+                    destFile.delete()
+                    throw IOException(READ_ERROR_MESSAGE)
+                }
+
+                val title = queryDisplayName(context, sourceUri)
+                val savedUri = Uri.fromFile(destFile).toString()
+                AlarmPreferences(context).saveLastCustomSound(savedUri, title)
+                Result.success(PickedAudio(uriString = savedUri, title = title))
+            } catch (_: Throwable) {
+                runCatching { if (destFile.exists()) destFile.delete() }
+                Result.failure(IOException(READ_ERROR_MESSAGE))
+            }
         }
+
+    fun setMediaPlayerDataSource(context: Context, player: MediaPlayer, uri: Uri) {
+        if (uri.scheme.equals("file", ignoreCase = true)) {
+            val path = uri.path ?: throw IOException(READ_ERROR_MESSAGE)
+            val file = File(path)
+            if (!file.exists() || !file.canRead() || file.length() <= 0L) {
+                throw IOException(READ_ERROR_MESSAGE)
+            }
+            FileInputStream(file).use { fis ->
+                player.setDataSource(fis.fd)
+            }
+        } else {
+            player.setDataSource(context, uri)
+        }
+    }
 
     private fun resolveExtension(context: Context, uri: Uri): String {
         val mime = context.contentResolver.getType(uri).orEmpty()
@@ -93,15 +125,16 @@ object AlarmSoundManager {
         val uri = uriString?.let { runCatching { Uri.parse(it) }.getOrNull() }
             ?: resolveDefaultAlarmUri()
 
+        var player: MediaPlayer? = null
         runCatching {
-            val player = MediaPlayer().apply {
+            player = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                         .build()
                 )
-                setDataSource(context, uri)
+                setMediaPlayerDataSource(context, this, uri)
                 setOnCompletionListener {
                     stopPreview()
                     onCompleted()
@@ -111,11 +144,12 @@ object AlarmSoundManager {
                     onError()
                     true
                 }
-                prepareAsync()
                 setOnPreparedListener { mp -> mp.start() }
+                prepareAsync()
             }
             previewPlayer = player
         }.onFailure {
+            runCatching { player?.release() }
             stopPreview()
             onError()
         }
