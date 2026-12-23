@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">منبه الصلاة</string>
+    <string name="notification_channel_name">منبهات الصلاة</string>
+    <string name="notification_channel_desc">تنبيهات وأذان مواعيد الصلاة</string>
+    <string name="action_stop">إيقاف</string>
+    <string name="action_snooze">غفوة 5 دقائق</string>
+    <string name="alarm_ringing_subtitle">حان وقت الصلاة</string>
+</resources>
