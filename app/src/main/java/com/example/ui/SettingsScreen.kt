@@ -50,7 +50,6 @@ import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -576,32 +575,6 @@ fun SettingsScreen(
                     testTag = "adhkar_reminder_switch"
                 )
             }
-        }
-
-        // Share App Button
-        Button(
-            onClick = {
-                val shareText = "جرّب تطبيق منبه الصلاة لمواقيت الصلاة والأذان التلقائي واتجاه القبلة وأذكار ما بعد الصلاة:\nhttps://github.com"
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "تطبيق منبه الصلاة")
-                    putExtra(Intent.EXTRA_TEXT, shareText)
-                }
-                context.startActivity(Intent.createChooser(shareIntent, "مشاركة التطبيق"))
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .testTag("share_app_button"),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = Color.White
-            )
-        ) {
-            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("مشاركة التطبيق", style = MaterialTheme.typography.labelLarge)
         }
 
         Spacer(modifier = Modifier.height(12.dp))

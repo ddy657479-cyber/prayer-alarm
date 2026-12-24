@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -211,17 +210,6 @@ class MainActivity : ComponentActivity() {
                                         titleContentColor = MaterialTheme.colorScheme.onBackground
                                     ),
                                     actions = {
-                                        IconButton(
-                                            onClick = { shareApp() },
-                                            modifier = Modifier.testTag("top_share_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Share,
-                                                contentDescription = "مشاركة التطبيق",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(19.dp)
-                                            )
-                                        }
                                         IconButton(
                                             onClick = { viewModel.triggerTestRing() },
                                             modifier = Modifier.testTag("test_ring_button")
@@ -414,16 +402,6 @@ class MainActivity : ComponentActivity() {
                 startActivity(fallback)
             }
         }
-    }
-
-    private fun shareApp() {
-        val shareText = "جرّب تطبيق منبه الصلاة لمواقيت الصلاة والأذان التلقائي واتجاه القبلة وأذكار ما بعد الصلاة:\nhttps://github.com"
-        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "تطبيق منبه الصلاة")
-            putExtra(Intent.EXTRA_TEXT, shareText)
-        }
-        startActivity(Intent.createChooser(shareIntent, "مشاركة التطبيق"))
     }
 
     companion object {
